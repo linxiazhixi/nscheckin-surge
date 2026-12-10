@@ -156,20 +156,8 @@ async function handleCheckin() {
     };
 
     try {
-        const boardData = await fetchAttendanceBoard(headers);
-
-        if (boardData.record && beijingDay(boardData.record.created_at) === beijingDay(Date.now())) {
-            const message = "DeepFlood 服务端记录显示今天已经签到。";
-            console.log(`[DeepFlood签到] ${message}`);
-            $notification.post("DeepFlood签到结果", "✅ 今日已签到", message);
-            if (!notifyOnlyFail) {
-                await sendTgNotify(`<b>✅ DeepFlood 今日已签到</b>\n\n${escapeHtml(message)}`);
-            }
-            return;
-        }
-
         const resp = await fetchPromise(requestOpts);
-        await processResponse(resp, headers);
+        await processResponse(resp);
     } catch (error) {
         const errStr = error?.error || error?.message || String(error);
         console.log(`[DeepFlood签到] 网络请求出现异常: ${errStr}`);
@@ -183,28 +171,7 @@ async function handleCheckin() {
  * 3. 响应解析模型
  * ============================================
  */
-async function fetchAttendanceBoard(headers) {
-    const response = await fetchPromise({
-        url: "https://www.deepflood.com/api/attendance/board?page=1",
-        method: "GET",
-        headers: headers
-    });
-
-    let boardData = null;
-    try {
-        boardData = JSON.parse(response.body || "");
-    } catch (error) {
-        throw new Error(`无法读取签到状态，HTTP ${response.status}: ${(response.body || "").substring(0, 150)}`);
-    }
-
-    if (response.status !== 200 || !boardData || !Object.prototype.hasOwnProperty.call(boardData, "record")) {
-        throw new Error(`无法读取签到状态，HTTP ${response.status}: ${(response.body || "").substring(0, 150)}`);
-    }
-
-    return boardData;
-}
-
-async function processResponse(resp, headers) {
+async function processResponse(resp) {
     const status = resp.status;
     const body = resp.body || "";
     let responseData = null;
@@ -216,24 +183,18 @@ async function processResponse(resp, headers) {
 
     const message = String(responseData?.message || responseData?.msg || body.substring(0, 150) || "服务端未返回有效内容");
     const isAlreadyCheckedIn =
-        message.includes("已完成签到");
+        message.includes("今天已完成签到") ||
+        message.includes("已完成签到") ||
+        message.includes("请勿重复操作");
     const isAuthenticationError =
         /USER NOT FOUND/i.test(message) ||
         message.includes("登录");
 
     if (isAlreadyCheckedIn) {
-        const boardData = await fetchAttendanceBoard(headers);
-        if (boardData.record && beijingDay(boardData.record.created_at) === beijingDay(Date.now())) {
-            console.log(`[DeepFlood签到] 今日已经签到: ${message}`);
-            $notification.post("DeepFlood签到结果", "✅ 今日已签到", message);
-            if (!notifyOnlyFail) {
-                await sendTgNotify(`<b>✅ DeepFlood 今日已签到</b>\n\n<code>${escapeHtml(message)}</code>`);
-            }
-        } else {
-            const detail = `接口返回「${message}」，但签到榜没有今天的记录。`;
-            console.log(`[DeepFlood签到] ${detail}`);
-            $notification.post("DeepFlood签到结果", "❌ 签到状态异常", detail);
-            await sendTgNotify(`<b>❌ DeepFlood 签到状态异常</b>\n\n<code>${escapeHtml(detail)}</code>`);
+        console.log(`[DeepFlood签到] 今日已经签到: ${message}`);
+        $notification.post("DeepFlood签到结果", "", message);
+        if (!notifyOnlyFail) {
+            await sendTgNotify(`<b>✅ DeepFlood 今日已签到</b>\n\n<code>${escapeHtml(message)}</code>`);
         }
         return;
     }
@@ -309,12 +270,6 @@ function escapeHtml(unsafe) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
-}
-
-function beijingDay(timestamp) {
-    const time = new Date(timestamp).getTime();
-    if (Number.isNaN(time)) return "";
-    return new Date(time + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 /**
