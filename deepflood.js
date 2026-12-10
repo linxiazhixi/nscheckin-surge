@@ -142,6 +142,7 @@ async function handleCheckin() {
         "Referer": "https://www.deepflood.com/board",
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "X-Requested-With": "XMLHttpRequest",
         "Content-Length": "0",
         "Content-Type": "application/json",
         "Cookie": finalCookie
