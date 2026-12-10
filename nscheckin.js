@@ -184,6 +184,19 @@ async function processResponse(resp) {
     }
 
     const content = msg || body.substring(0, 150) || "服务端未返回任何有效内容";
+    const isAlreadyCheckedIn =
+        content.includes("今天已完成签到") ||
+        content.includes("已完成签到") ||
+        content.includes("请勿重复操作");
+
+    if (isAlreadyCheckedIn) {
+        console.log(`[NS签到] 今日已经签到: ${content}`);
+        $notification.post("NodeSeek签到", "", content);
+        if (!notifyOnlyFail) {
+            await sendTgNotify(`<b>✅ NodeSeek 今日已签到</b>\n\n<code>${escapeHtml(content)}</code>`);
+        }
+        return;
+    }
 
     if (status >= 200 && status < 300) {
         const notifyStr = msg || "您已签到成功或已经签过到了";
